@@ -3545,44 +3545,6 @@ export const events: GameEvent[] = [
     ],
   },
   {
-    id: 'farewell_mail',
-    category: '회사',
-    emoji: '📧',
-    title: '퇴사 인사 메일에 전체 답장 {count}통',
-    text: '{who}(이)가 전 직원에게 퇴사 인사 메일을 보냈어요. 누군가 "전체 답장"으로 인사한 뒤로 답장이 {count}통째 쌓이고 있어요.',
-    weight: 6,
-    // 전 직원 메일이 소동이 될 만큼 사람이 있는 회사에서만
-    conditions: { minCareerYear: 2, companyTypes: ['chaebol', 'chaebol_si', 'bigtech', 'foreign', 'midsize', 'series_b', 'unicorn', 'finance_public'] },
-    vars: {
-      who: ['옆 팀 동료', '같이 야근하던 동료', '회의에서만 보던 동료'],
-      count: { min: 20, max: 80 },
-    },
-    choices: [
-      {
-        label: '나도 정성껏 답장을 쓴다',
-        check: { communication: 45 },
-        outcomes: [
-          { chance: 0.65, text: '"이 회사에서 받은 메일 중에 제일 좋았어요"라는 답이 왔어요. 경쟁작은 보안 교육 안내였대요.', tone: 'skill', effects: { stats: { communication: 1, reputation: 2 } } },
-          { chance: 0.35, text: '"부러워요. 저도 데려가요"라고 썼는데 전체 답장이었어요. {boss}(이)가 제일 먼저 읽었어요.', tone: 'unlucky', effects: { stamina: -4, gradeBonus: -6 } },
-        ],
-      },
-      {
-        label: '"전체 답장은 그만해 주세요"라고 전체 답장한다',
-        outcomes: [
-          { chance: 0.35, text: '거짓말처럼 조용해졌어요. 전산팀이 고맙다는 메일을 보냈어요. 그것도 전체 메일이었어요.', tone: 'lucky', effects: { gradeBonus: 4 } },
-          { chance: 0.65, text: '"동의합니다"라는 전체 답장이 {count}통 더 왔어요. 이제 다들 나를 이 소동의 주인공으로 알아요.', tone: 'unlucky', effects: { stamina: -5, stats: { reputation: -1 } } },
-        ],
-      },
-      {
-        label: '메일 알림을 끄고 직접 인사하러 간다',
-        outcomes: [
-          { chance: 0.7, text: '커피를 마시며 제대로 인사했어요. 메일 제목이 "그동안 감시했습니다"였다는 건 끝까지 말하지 못했어요.', effects: { stamina: 4, stats: { communication: 1 } } },
-          { chance: 0.3, text: '인사는 잘했어요. 알림을 다시 켜는 걸 잊어서 다음 날 회의 두 개를 놓쳤어요.', tone: 'unlucky', effects: { gradeBonus: -4, stats: { communication: 1 } } },
-        ],
-      },
-    ],
-  },
-  {
     id: 'leaver_todo',
     category: '레거시',
     emoji: '📝',
@@ -3622,51 +3584,6 @@ export const events: GameEvent[] = [
         outcomes: [
           { chance: 0.6, text: '담당자와 기한이 생겼어요. 담당자는 나지만 기한은 내가 정했어요.', effects: { stats: { domain: 2 }, gradeBonus: 3 } },
           { chance: 0.4, text: '주석은 "티켓 참고"로 바뀌었고, 티켓에는 "주석 참고"라고 적혔어요.', tone: 'unlucky', effects: { stamina: -3 } },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'returned_laptop',
-    category: '레거시',
-    emoji: '💻',
-    title: '반납한 노트북이 서버였어요',
-    text: '퇴사한 {who}(이)가 반납한 노트북을 껐더니 {service}(이)가 멈췄어요. 뚜껑에 붙은 쪽지가 이제야 보여요. "끄지 마세요."',
-    weight: 7,
-    severity: true,
-    conditions: { minCareerYear: 2 },
-    vars: {
-      who: ['선배', '옆자리 동료', '옆 팀 동료'],
-      service: {
-        bySeverity: [
-          ['점심 메뉴 알림 봇', '회의실 예약 화면'],
-          ['아침마다 오던 매출 보고서', '테스트 서버 자동 배포'],
-          ['고객 문자 발송', '거래처 정산 파일 전송'],
-        ],
-      },
-    },
-    choices: [
-      {
-        label: '다시 켜 놓고 진짜 서버로 옮긴다',
-        check: { design: 45 },
-        outcomes: [
-          { chance: 0.65, text: '일주일 만에 다 옮겼어요. 노트북 송별회를 열었는데 {who} 때보다 케이크가 컸어요.', tone: 'skill', effects: { stamina: -8, stats: { design: 3 }, gradeBonus: 6 } },
-          { chance: 0.35, text: '옮기고 나니 다른 기능이 멈췄어요. 그건 회의실 TV에 꽂힌 미니 PC에서 돌고 있었대요.', tone: 'unlucky', effects: { stamina: -12, stats: { design: 1 }, counters: { incidents: 1 } } },
-        ],
-      },
-      {
-        label: '다시 켜고 쪽지를 더 크게 붙인다',
-        outcomes: [
-          { chance: 0.5, text: '잘 돌아가요. 장비 목록에는 "노트북(서버)"라고 적혔고, 아무도 반납하라는 말을 안 해요.', tone: 'lucky', effects: { stats: { domain: 1 } } },
-          { chance: 0.5, text: '밤사이 노트북이 스스로 업데이트하고 재부팅했어요. 운영체제는 쪽지를 읽지 않아요.', tone: 'unlucky', effects: { stamina: -10, gradeBonus: -5, counters: { incidents: 1 } } },
-        ],
-      },
-      {
-        label: '누가 쓰는 기능인지 전화부터 돌린다',
-        check: { communication: 45 },
-        outcomes: [
-          { chance: 0.6, text: '"그거 작년부터 다른 걸로 써요." 쓰는 사람이 없었어요. 옮길 것도 없이 기능을 정리했어요.', tone: 'skill', effects: { stats: { domain: 2, communication: 1 }, gradeBonus: 3 } },
-          { chance: 0.4, text: '모든 팀이 "우리는 안 써요"라고 했어요. 월말에 {boss}(이)가 물었어요. "그거 왜 멈췄어요?"', tone: 'unlucky', effects: { stamina: -5, gradeBonus: -6 } },
         ],
       },
     ],
