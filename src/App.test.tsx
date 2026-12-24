@@ -18,8 +18,8 @@ afterEach(() => {
 })
 
 describe('공유 링크 화면 진입', () => {
-  it('짧은 링크는 결과 조회 중 화면을 먼저 보여준다', () => {
-    vi.stubGlobal('window', { location: new URL('https://example.com/#s=abcdefghijklmnop') })
+  it.each(['/s/abcdefghijklmnop', '/#s=abcdefghijklmnop'])('짧은 링크(%s)는 결과 조회 중 화면을 먼저 보여준다', (path) => {
+    vi.stubGlobal('window', { location: new URL(path, 'https://example.com') })
     expect(renderToStaticMarkup(<App />)).toContain('공유된 결과를 불러오고 있어요')
     expect(store.reset).not.toHaveBeenCalled()
   })

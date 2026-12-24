@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { randomGame } from './bot'
 import { endingResult } from './career'
 import { evaluateRetirement } from './ending'
-import { createShortResultUrl, loadShortResult, readSharedResult, resultUrl } from './share'
+import { createShortResultUrl, loadShortResult, readSharedLocation, readSharedResult, resultUrl } from './share'
 import worker from '../worker'
 import { finishYear, startYear } from './year'
 
@@ -71,12 +71,21 @@ describe('짧은 링크 저장 및 다른 클라이언트 조회', () => {
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => worker.fetch(new Request(new URL(url, 'https://example.com'), init), env))
     const original = result()
     const url = await createShortResultUrl(original, 'https://example.com/?old=1#result=old')
-    expect(url).toMatch(/^https:\/\/example.com\/#s=[A-Za-z0-9_-]{16}$/)
-    const state = readSharedResult(new URL(url).hash)
+    expect(url).toMatch(/^https:\/\/example.com\/s\/[A-Za-z0-9_-]{16}$/)
+    const state = readSharedLocation(new URL(url))
     expect(state.status).toBe('loading')
     if (state.status !== 'loading') throw new Error('짧은 링크 파싱 실패')
     expect(await loadShortResult(state.id, new AbortController().signal)).toEqual({ status: 'valid', result: original })
     expect(entries.size).toBe(1)
+  })
+
+  it('새 경로 링크와 예전 해시 링크를 모두 읽는다', () => {
+    const id = 'abcdefghijklmnop'
+    const read = (path: string) => readSharedLocation(new URL(path, 'https://example.com'))
+    for (const path of [`/s/${id}`, `/s/${id}/`, `/s/${id}?utm_source=x`, `/#s=${id}`]) expect(read(path)).toEqual({ status: 'loading', id })
+    expect(readSharedLocation(new URL(resultUrl(result(), 'https://example.com'))).status).toBe('valid')
+    expect(read('/')).toEqual({ status: 'none' })
+    expect(read('/s/bad')).toEqual({ status: 'invalid' })
   })
 
   it('저장 실패 시 사용할 수 없는 링크를 반환하지 않는다', async () => {

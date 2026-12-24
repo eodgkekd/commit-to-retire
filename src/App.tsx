@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { endingResult } from './engine/career'
-import { loadShortResult, readSharedResult } from './engine/share'
+import { loadShortResult, readSharedLocation, sharePathId } from './engine/share'
 import { Button, Screen, Title } from './ui'
 import { remainingEvents } from './engine'
 import { EndingScreen } from './screens/EndingScreen'
@@ -18,7 +18,7 @@ type View = 'title' | 'setup' | 'game'
 export default function App() {
   const game = useGame((s) => s.game)
   const [view, setView] = useState<View>('title')
-  const [shared, setShared] = useState(() => readSharedResult(window.location.hash))
+  const [shared, setShared] = useState(() => readSharedLocation(window.location))
   const [retry, setRetry] = useState(0)
   // 은퇴한 판의 업적을 업적 모음에 남긴다 (같은 판은 한 번만)
   useEffect(() => {
@@ -28,15 +28,15 @@ export default function App() {
     let controller: AbortController | undefined
     const update = () => {
       controller?.abort()
-      const hash = window.location.hash
-      const result = readSharedResult(hash)
+      const href = window.location.href
+      const result = readSharedLocation(window.location)
       setShared(result)
       if (result.status === 'loading') {
         controller = new AbortController()
         const requestController = controller
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)])
         void loadShortResult(result.id, signal).then((loaded) => {
-          if (!requestController.signal.aborted && window.location.hash === hash) setShared(loaded)
+          if (!requestController.signal.aborted && window.location.href === href) setShared(loaded)
         })
       }
     }
@@ -62,11 +62,12 @@ export default function App() {
   }, [screenKey, shared])
 
   const closeShared = () => {
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
+    const { pathname, search } = window.location
+    window.history.replaceState(null, '', sharePathId(pathname) === null ? `${pathname}${search}` : '/')
     setShared({ status: 'none' })
     setView('title')
   }
-  if (shared.status === 'valid') return <EndingScreen key={window.location.hash} game={shared.result} shared onNew={closeShared} />
+  if (shared.status === 'valid') return <EndingScreen key={window.location.href} game={shared.result} shared onNew={closeShared} />
   if (shared.status === 'loading') return (
     <Screen footer={<Button onClick={closeShared}>내 게임으로 돌아가기</Button>}>
       <p role="status">공유된 결과를 불러오고 있어요…</p>

@@ -63,10 +63,17 @@ export async function createShortResultUrl(result: EndingResult, baseUrl: string
   if (!response.ok) throw new Error(response.status === 429 ? '잠시 후 다시 공유해 주세요.' : '링크를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
   const data: unknown = await response.json()
   if (!object(data) || typeof data.id !== 'string' || !SHARE_ID.test(data.id)) throw new Error('공유 서버의 응답을 확인할 수 없어요.')
-  const url = new URL(baseUrl)
-  url.search = ''
-  url.hash = `s=${data.id}`
-  return url.toString()
+  return shortResultUrl(data.id, baseUrl)
+}
+
+/** 짧은 공유 주소. 해시는 서버에 전달되지 않아 미리보기를 만들 수 없으므로 경로에 ID를 둔다. */
+export function shortResultUrl(id: string, baseUrl: string): string {
+  return new URL(`/s/${id}`, baseUrl).toString()
+}
+
+/** `/s/ID` 경로의 ID. 공유 경로가 아니면 null (ID 형식은 검사하지 않는다) */
+export function sharePathId(pathname: string): string | null {
+  return pathname.match(/^\/s\/([^/]*)\/?$/)?.[1] ?? null
 }
 
 export async function loadShortResult(id: string, signal: AbortSignal): Promise<SharedResult> {
@@ -79,6 +86,15 @@ export async function loadShortResult(id: string, signal: AbortSignal): Promise<
   } catch {
     return { status: 'unavailable' }
   }
+}
+
+/** 주소에서 공유 결과를 읽는다. 새 링크(`/s/ID`)와 예전 링크(`#s=ID`, `#result=...`)를 모두 지원한다. */
+export function readSharedLocation({ hash, pathname }: { hash: string; pathname: string }): SharedResult {
+  const fromHash = readSharedResult(hash)
+  if (fromHash.status !== 'none') return fromHash
+  const id = sharePathId(pathname)
+  if (id === null) return fromHash
+  return SHARE_ID.test(id) ? { status: 'loading', id } : { status: 'invalid' }
 }
 
 export function readSharedResult(hash: string): SharedResult {

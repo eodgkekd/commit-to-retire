@@ -1,5 +1,7 @@
 import { rankById } from '../data'
+import { endingFor } from './endings'
 import { formatSalary } from './rules'
+import { applyParticles } from './text'
 import type { Company, GameState, RankId, YearRecord } from './types'
 
 export interface CareerPeriod {
@@ -96,6 +98,17 @@ export function summarizeCareer(history: YearRecord[]): CareerPeriod[] {
 
 export function careerPeriodLabel(period: CareerPeriod): string {
   return period.start === period.end ? `${period.start}` : `${period.start}~${period.end}`
+}
+
+/** 공유 링크 미리보기 카드의 제목과 설명. 이름 등 입력값이 그대로 들어가므로 HTML에 넣을 때 이스케이프한다. */
+export function endingPreview(game: EndingResult): { title: string; description: string } {
+  const { retirement } = game
+  const rank = rankById[game.bestRank].label
+  const otherPath = retirement.reason === 'chicken' || retirement.reason === 'career_exit'
+  return {
+    title: `${retirement.fameGrade}등급, ${otherPath ? `${endingFor(retirement).title} 엔딩` : applyParticles(`${rank}(으)로 은퇴`)}`,
+    description: `${game.profile.name}님의 개발자 커리어: ${retirement.title} · 최고 직책 ${rank} · 이직 ${game.jobChanges}회`,
+  }
 }
 
 export function endingShareText(game: EndingResult): string {
