@@ -259,7 +259,9 @@ describe('회사 유형과 업종', () => {
   it('봇이 만나는 모든 회사는 유형에 맞는 업종이다', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const g = playToEnd(randomGame(seed), 'hopper', seed)
-      for (const h of g.history) expect(companyTypeById[h.company.type].industries, `${h.company.name}`).toContain(h.company.industry)
+      // 인수된 회사는 유형만 빅테크로 바뀌고 원래 업종을 유지하므로(year.ts·startup.ts) 뺀다
+      const hired = g.history.filter((h) => !h.company.name.endsWith(' (인수됨)'))
+      for (const h of hired) expect(companyTypeById[h.company.type].industries, `${h.company.name}`).toContain(h.company.industry)
     }
   })
 })

@@ -242,3 +242,25 @@ describe('주력 분야', () => {
     expect(resolved.choices[index].outcomes.map((o) => o.text)).toContain(outcome.text)
   })
 })
+
+describe('퇴사 이벤트', () => {
+  const byId = (id: string) => events.find((e) => e.id === id)!
+  const ids = ['ex_company_call', 'farewell_mail', 'leaver_todo', 'returned_laptop', 'farewell_cancelled']
+
+  it('전 회사 전화는 이직 첫해에만 나온다', () => {
+    const call = byId('ex_company_call')
+    const at = (jobChanges: number, yearsAtCompany: number): GameState => {
+      const g = game()
+      return { ...g, yearsAtCompany, counters: { ...g.counters, jobChanges } }
+    }
+    expect(isEligible(call, at(0, 0))).toBe(false)
+    expect(isEligible(call, at(1, 0))).toBe(true)
+    expect(isEligible(call, at(1, 1))).toBe(false)
+  })
+
+  it('어떤 선택도 회사를 떠나게 하지 않는다', () => {
+    for (const id of ids) {
+      for (const o of byId(id).choices.flatMap((c) => c.outcomes)) expect(o.effects.jobLoss, id).toBeUndefined()
+    }
+  })
+})

@@ -3497,6 +3497,219 @@ export const events: GameEvent[] = [
     ],
   },
 
+  // ─── 퇴사 ──────────────────────────────────────────────
+  // 내가 퇴사하는 장면은 허브의 이직·은퇴가 맡는다. 여기서는 동료의 퇴사와 이직 첫해에 전 회사에서 온 연락만 다룬다
+  {
+    id: 'ex_company_call',
+    category: '커리어',
+    emoji: '📱',
+    title: '전 회사에서 온 부재중 전화 {count}통',
+    text: '새 회사에서 회의를 마치고 나오니 전 회사 번호로 전화가 {count}통 와 있어요. 문자도 있어요. "잘 지내죠? 다른 게 아니라, {ask}"',
+    weight: 8,
+    severity: true,
+    conditions: { maxYearsAtCompany: 0, minJobChanges: 1, founder: false },
+    vars: {
+      count: { min: 3, max: 9 },
+      ask: {
+        bySeverity: [
+          ['프린터가 또 안 돼요.', '공용 캘린더에 제 일정만 안 보여요.'],
+          ['배치가 왜 새벽에만 실패할까요?', '이 설정값은 왜 하필 37이에요?'],
+          ['서비스가 안 떠요. 지금요.', '재시작하지 말라던 서버를 재시작했어요.'],
+        ],
+      },
+      page: { min: 12, max: 48 },
+    },
+    choices: [
+      {
+        label: '인수인계 문서 {page}쪽을 보라고 한다',
+        check: { communication: 40 },
+        outcomes: [
+          { chance: 0.7, text: '"문서가 있었어요?" {page}쪽에 답이 다 있었어요. 그 뒤로 전화가 끊겼어요.', tone: 'skill', effects: { stats: { communication: 2, reputation: 1 } } },
+          { chance: 0.3, text: '"그 문서를 여는 비밀번호는 누구한테 물어봐요?" 그 담당자 이름도 {page}쪽에 적어 뒀어요.', tone: 'unlucky', effects: { stamina: -6 } },
+        ],
+      },
+      {
+        label: '퇴근 후 딱 10분만 말로 설명해 준다',
+        outcomes: [
+          { chance: 0.5, text: '정말 10분 만에 끝났어요. 고맙다며 커피 쿠폰이 왔는데, 유효 기간이 어제까지였어요.', tone: 'lucky', effects: { stamina: -3, stats: { reputation: 2 } } },
+          { chance: 0.5, text: '통화가 두 시간을 넘겼어요. 끊기 직전에 "그럼 내일 또 전화할게요"라는 말을 들었어요.', tone: 'unlucky', effects: { stamina: -12, stats: { reputation: 1 } } },
+        ],
+      },
+      {
+        label: '지금 담당자에게 물어보라고 정중히 선을 긋는다',
+        outcomes: [
+          { chance: 0.6, text: '"그 담당자가 저예요. 어제 입사했어요." 마음은 아팠지만 새 회사 일에 집중했어요.', effects: { gradeBonus: 4 } },
+          { chance: 0.4, text: '30분 뒤에 답장이 왔어요. "해결했어요! 그런데 뭘 해서 된 건지는 모르겠어요."', tone: 'lucky', effects: { stamina: 3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'farewell_mail',
+    category: '회사',
+    emoji: '📧',
+    title: '퇴사 인사 메일에 전체 답장 {count}통',
+    text: '{who}(이)가 전 직원에게 퇴사 인사 메일을 보냈어요. 누군가 "전체 답장"으로 인사한 뒤로 답장이 {count}통째 쌓이고 있어요.',
+    weight: 6,
+    // 전 직원 메일이 소동이 될 만큼 사람이 있는 회사에서만
+    conditions: { minCareerYear: 2, companyTypes: ['chaebol', 'chaebol_si', 'bigtech', 'foreign', 'midsize', 'series_b', 'unicorn', 'finance_public'] },
+    vars: {
+      who: ['옆 팀 동료', '같이 야근하던 동료', '회의에서만 보던 동료'],
+      count: { min: 20, max: 80 },
+    },
+    choices: [
+      {
+        label: '나도 정성껏 답장을 쓴다',
+        check: { communication: 45 },
+        outcomes: [
+          { chance: 0.65, text: '"이 회사에서 받은 메일 중에 제일 좋았어요"라는 답이 왔어요. 경쟁작은 보안 교육 안내였대요.', tone: 'skill', effects: { stats: { communication: 1, reputation: 2 } } },
+          { chance: 0.35, text: '"부러워요. 저도 데려가요"라고 썼는데 전체 답장이었어요. {boss}(이)가 제일 먼저 읽었어요.', tone: 'unlucky', effects: { stamina: -4, gradeBonus: -6 } },
+        ],
+      },
+      {
+        label: '"전체 답장은 그만해 주세요"라고 전체 답장한다',
+        outcomes: [
+          { chance: 0.35, text: '거짓말처럼 조용해졌어요. 전산팀이 고맙다는 메일을 보냈어요. 그것도 전체 메일이었어요.', tone: 'lucky', effects: { gradeBonus: 4 } },
+          { chance: 0.65, text: '"동의합니다"라는 전체 답장이 {count}통 더 왔어요. 이제 다들 나를 이 소동의 주인공으로 알아요.', tone: 'unlucky', effects: { stamina: -5, stats: { reputation: -1 } } },
+        ],
+      },
+      {
+        label: '메일 알림을 끄고 직접 인사하러 간다',
+        outcomes: [
+          { chance: 0.7, text: '커피를 마시며 제대로 인사했어요. 메일 제목이 "그동안 감시했습니다"였다는 건 끝까지 말하지 못했어요.', effects: { stamina: 4, stats: { communication: 1 } } },
+          { chance: 0.3, text: '인사는 잘했어요. 알림을 다시 켜는 걸 잊어서 다음 날 회의 두 개를 놓쳤어요.', tone: 'unlucky', effects: { gradeBonus: -4, stats: { communication: 1 } } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'leaver_todo',
+    category: '레거시',
+    emoji: '📝',
+    title: '퇴사자가 마지막 날 남긴 TODO',
+    text: '지난달 퇴사한 {who}의 마지막 커밋에 주석이 한 줄 있어요. "TODO: {todo}. {name}님이 알고 계심." 나는 처음 듣는 얘기예요.',
+    weight: 7,
+    severity: true,
+    conditions: { minCareerYear: 2, ranks: ['newbie', 'junior', 'mid', 'senior', 'lead', 'staff', 'principal', 'fellow'] },
+    vars: {
+      who: ['선배', '옆자리 동료', '늘 괜찮다던 동료'],
+      todo: {
+        bySeverity: [
+          ['버튼 색 임시로 맞춤', '안내 문구 나중에 바꾸기'],
+          ['연말 전에 꼭 고칠 것', '이 조건문 지우면 안 됨, 이유는 나중에 적기'],
+          ['금액이 음수여도 일단 통과시킴', '31일에는 정산을 건너뜀, 다음 달에 고칠 것'],
+        ],
+      },
+    },
+    choices: [
+      {
+        label: '코드 기록을 뒤져 사연을 찾는다',
+        check: { coding: 45 },
+        outcomes: [
+          { chance: 0.65, text: '세 사람이 같은 TODO를 차례로 물려주고 퇴사했어요. 내가 고쳐서 대를 끊었어요.', tone: 'skill', effects: { stamina: -8, stats: { coding: 3 }, gradeBonus: 5, counters: { refactors: 1 } } },
+          { chance: 0.35, text: '이유가 적힌 문서를 찾았는데 "열람 권한은 작성자에게 요청하세요"가 떴어요. 작성자는 퇴사했어요.', tone: 'unlucky', effects: { stamina: -10, stats: { coding: 1 } } },
+        ],
+      },
+      {
+        label: '주석에서 내 이름만 지운다',
+        outcomes: [
+          { chance: 0.4, text: '아무 일도 없었어요. 검색해 보니 내 이름이 적힌 TODO가 열한 개 더 있어요.', tone: 'lucky', effects: {} },
+          { chance: 0.6, text: '결국 그 코드에서 문제가 터졌어요. 기록에는 그 줄을 마지막으로 고친 사람이 나로 나와요.', tone: 'unlucky', effects: { stamina: -10, gradeBonus: -8 } },
+        ],
+      },
+      {
+        label: '티켓으로 만들어 팀 회의에 올린다',
+        outcomes: [
+          { chance: 0.6, text: '담당자와 기한이 생겼어요. 담당자는 나지만 기한은 내가 정했어요.', effects: { stats: { domain: 2 }, gradeBonus: 3 } },
+          { chance: 0.4, text: '주석은 "티켓 참고"로 바뀌었고, 티켓에는 "주석 참고"라고 적혔어요.', tone: 'unlucky', effects: { stamina: -3 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'returned_laptop',
+    category: '레거시',
+    emoji: '💻',
+    title: '반납한 노트북이 서버였어요',
+    text: '퇴사한 {who}(이)가 반납한 노트북을 껐더니 {service}(이)가 멈췄어요. 뚜껑에 붙은 쪽지가 이제야 보여요. "끄지 마세요."',
+    weight: 7,
+    severity: true,
+    conditions: { minCareerYear: 2 },
+    vars: {
+      who: ['선배', '옆자리 동료', '옆 팀 동료'],
+      service: {
+        bySeverity: [
+          ['점심 메뉴 알림 봇', '회의실 예약 화면'],
+          ['아침마다 오던 매출 보고서', '테스트 서버 자동 배포'],
+          ['고객 문자 발송', '거래처 정산 파일 전송'],
+        ],
+      },
+    },
+    choices: [
+      {
+        label: '다시 켜 놓고 진짜 서버로 옮긴다',
+        check: { design: 45 },
+        outcomes: [
+          { chance: 0.65, text: '일주일 만에 다 옮겼어요. 노트북 송별회를 열었는데 {who} 때보다 케이크가 컸어요.', tone: 'skill', effects: { stamina: -8, stats: { design: 3 }, gradeBonus: 6 } },
+          { chance: 0.35, text: '옮기고 나니 다른 기능이 멈췄어요. 그건 회의실 TV에 꽂힌 미니 PC에서 돌고 있었대요.', tone: 'unlucky', effects: { stamina: -12, stats: { design: 1 }, counters: { incidents: 1 } } },
+        ],
+      },
+      {
+        label: '다시 켜고 쪽지를 더 크게 붙인다',
+        outcomes: [
+          { chance: 0.5, text: '잘 돌아가요. 장비 목록에는 "노트북(서버)"라고 적혔고, 아무도 반납하라는 말을 안 해요.', tone: 'lucky', effects: { stats: { domain: 1 } } },
+          { chance: 0.5, text: '밤사이 노트북이 스스로 업데이트하고 재부팅했어요. 운영체제는 쪽지를 읽지 않아요.', tone: 'unlucky', effects: { stamina: -10, gradeBonus: -5, counters: { incidents: 1 } } },
+        ],
+      },
+      {
+        label: '누가 쓰는 기능인지 전화부터 돌린다',
+        check: { communication: 45 },
+        outcomes: [
+          { chance: 0.6, text: '"그거 작년부터 다른 걸로 써요." 쓰는 사람이 없었어요. 옮길 것도 없이 기능을 정리했어요.', tone: 'skill', effects: { stats: { domain: 2, communication: 1 }, gradeBonus: 3 } },
+          { chance: 0.4, text: '모든 팀이 "우리는 안 써요"라고 했어요. 월말에 {boss}(이)가 물었어요. "그거 왜 멈췄어요?"', tone: 'unlucky', effects: { stamina: -5, gradeBonus: -6 } },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'farewell_cancelled',
+    category: '사람',
+    emoji: '🎂',
+    title: '송별회까지 했는데 안 나간대요',
+    text: '금요일에 {who}의 송별회를 하고 {gift}(을)를 선물했어요. 그런데 월요일에 그대로 출근했어요. 회사가 {offer}(을)를 약속하며 붙잡았대요.',
+    weight: 6,
+    conditions: { minCareerYear: 2 },
+    vars: {
+      who: ['같은 팀 동료', '옆 팀 동료', '점심 친구'],
+      gift: ['롤링 페이퍼', '이름을 새긴 키보드', '돈을 모아 산 커피 머신'],
+      offer: ['연봉 인상', '팀 이동', '주 2일 재택'],
+    },
+    choices: [
+      {
+        label: '아무 일 없었던 것처럼 반긴다',
+        outcomes: [
+          { chance: 0.6, text: '{who}(이)가 {gift}(을)를 들고 와서 물었어요. "이거 반납해야 하나요?" 한참 웃고 더 친해졌어요.', effects: { stamina: 4, stats: { communication: 1 } } },
+          { chance: 0.4, text: '석 달 뒤에 정말로 퇴사했어요. 두 번째 송별회에는 절반만 왔고, 일은 내가 넘겨받았어요.', tone: 'unlucky', effects: { stamina: -6, stats: { domain: 1 } } },
+        ],
+      },
+      {
+        label: '나도 {boss}에게 원하는 조건을 말해 본다',
+        check: { communication: 55 },
+        outcomes: [
+          { chance: 0.45, text: '"설마 송별회 날짜 잡은 건 아니죠?" {boss}(이)가 먼저 놀랐어요. 케이크 없이 연봉이 올랐어요.', tone: 'skill', effects: { salaryPct: 0.04 } },
+          { chance: 0.55, text: '"그쪽은 송별회까지 했잖아요." 협상에도 케이크가 필요하다는 걸 배웠어요.', tone: 'unlucky', effects: { gradeBonus: -6 } },
+        ],
+      },
+      {
+        label: '송별회 회비를 돌려 달라고 한다',
+        outcomes: [
+          { chance: 0.5, text: '환불 대신 복귀 환영회가 열렸어요. 회비를 또 냈지만 고기는 맛있었어요.', tone: 'lucky', effects: { stamina: 5, assets: -5 } },
+          { chance: 0.5, text: '총무가 남은 회비를 다음 송별회로 넘기겠대요. 다들 말없이 서로를 쳐다봤어요.', effects: { stamina: -2 } },
+        ],
+      },
+    ],
+  },
+
   // ─── 일반 ──────────────────────────────────────────────
   {
     id: 'cert_expired',
