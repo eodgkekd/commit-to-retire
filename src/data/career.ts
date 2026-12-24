@@ -3,8 +3,8 @@ import type { AchievementDef, FameGrade, FocusDef, Grade, RankDef, RankId } from
 export const ranks: RankDef[] = [
   { id: 'newbie', label: '신입', track: 'common', minYears: 0, minStats: {}, from: null, salaryBump: 0, fameScore: 0 },
   { id: 'junior', label: '주니어', track: 'common', minYears: 1, minStats: { coding: 40 }, from: 'newbie', salaryBump: 0.05, fameScore: 5 },
-  { id: 'mid', label: '미들', track: 'common', minYears: 4, minStats: { coding: 55 }, from: 'junior', salaryBump: 0.06, fameScore: 10 },
-  { id: 'senior', label: '시니어', track: 'common', minYears: 7, minStats: { coding: 65, design: 55 }, from: 'mid', salaryBump: 0.08, fameScore: 20 },
+  { id: 'mid', label: '미들', track: 'common', minYears: 4, minStats: { coding: 55 }, from: 'junior', salaryBump: 0.06, fameScore: 15 },
+  { id: 'senior', label: '시니어', track: 'common', minYears: 7, minStats: { coding: 65, design: 55 }, from: 'mid', salaryBump: 0.08, fameScore: 28 },
   { id: 'lead', label: '테크리드', track: 'common', minYears: 10, minStats: { design: 70, communication: 60 }, from: 'senior', salaryBump: 0.1, fameScore: 30 },
 
   // 매니저 트랙
