@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { achievements, companyTypeById, educationById, rankById } from '../data'
 import { careerPeriodLabel, endingShareText, type EndingResult } from '../engine/career'
-import { createShortResultUrl, readSharedResult } from '../engine/share'
+import { createShortResultUrl, readSharedLocation, shortResultUrl } from '../engine/share'
 import { formatSalary, type FameGrade, type Retirement } from '../engine'
 import { endingFor } from '../engine/endings'
 import { Button, Card, Screen, StatBars } from '../ui'
@@ -29,8 +29,9 @@ export function EndingScreen({ game, onNew, shared = false }: { game: EndingResu
   const [shareMessage, setShareMessage] = useState('')
   const [manualCopy, setManualCopy] = useState('')
   const [shortUrl, setShortUrl] = useState(() => {
-    const current = readSharedResult(window.location.hash)
-    return shared && current.status === 'loading' ? window.location.href : ''
+    const current = readSharedLocation(window.location)
+    // 예전 #s= 링크로 들어왔어도 다시 공유할 때는 미리보기가 나오는 주소를 준다
+    return shared && current.status === 'loading' ? shortResultUrl(current.id, window.location.href) : ''
   })
 
   async function prepareShare() {

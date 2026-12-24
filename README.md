@@ -40,10 +40,10 @@
 | 화면 | React 19, TypeScript, Tailwind CSS, Vite |
 | 상태·저장 | Zustand, 브라우저 localStorage (로그인·DB 없음, 읽을 수 없는 저장 데이터는 걸러냄) |
 | 게임 규칙 | UI와 분리한 순수 TypeScript 함수, 시드 기반 난수 |
-| 테스트 | Vitest (테스트 886개, 무작위 플레이 검사, 봇 자동 플레이 시뮬레이션), GitHub Actions |
+| 테스트 | Vitest (테스트 898개, 무작위 플레이 검사, 봇 자동 플레이 시뮬레이션), GitHub Actions |
 | 배포 | Cloudflare Workers (정적 자산 + 결과 공유 API, Workers KV) |
 
-게임 자체는 서버 없이 브라우저에서만 동작합니다. 서버 코드는 결과 공유 링크를 저장·조회하는 작은 API([src/worker.ts](src/worker.ts)) 하나뿐입니다.
+게임 자체는 서버 없이 브라우저에서만 동작합니다. 서버 코드는 결과 공유 링크를 저장·조회하고 링크 미리보기 태그를 넣는 작은 Worker([src/worker.ts](src/worker.ts)) 하나뿐입니다.
 
 ## 로컬 실행
 
@@ -122,4 +122,4 @@ npm run deploy
 첫 배포 시 Wrangler가 `SHARED_RESULTS` KV 저장소를 자동 생성·연결합니다. 원본 저장소 관리자의 Cloudflare 계정에서 배포해야 합니다.
 CLI가 기록한 KV ID는 이후 배포에도 유지하세요. 공유 결과는 1년 동안 보관한 뒤 자동으로 지우며, 그동안 링크를 가진 사람은 조회할 수 있습니다.
 생성 요청은 IP별 분당 10회, 결과 크기는 24KB로 제한합니다. KV 변경은 다른 지역에 반영되기까지 잠시 걸릴 수 있어 조회 실패 시 다시 불러오기를 제공합니다.
-기존 `#result=...` 링크도 계속 지원하고, 새 링크는 `#s=16자리ID` 형태입니다.
+새 링크는 `/s/16자리ID` 형태입니다. 이 경로는 Worker가 결과의 등급과 직책을 미리보기(Open Graph) 태그에 넣어 응답합니다. 기존 `#s=16자리ID`, `#result=...` 링크도 계속 열리지만, 해시는 서버에 전달되지 않아 공통 미리보기가 나옵니다.

@@ -1,4 +1,5 @@
-import { SHARE_ID, validResult } from './engine/share'
+import { endingPreview } from './engine/career'
+import { SHARE_ID, sharePathId, shortResultUrl, validResult } from './engine/share'
 
 interface Env {
   SHARED_RESULTS: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl: number }): Promise<void> }
@@ -11,10 +12,54 @@ const MAX_BYTES = 24000
 const RESULT_TTL = 60 * 60 * 24 * 365
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } })
 
+const escapeHtml = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
+  .replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+/** index.html에 있는 공통 미리보기 태그의 값을 바꾼다 */
+function withPreview(html: string, preview: { title: string; description: string; url: string }): string {
+  const values: Record<string, string> = {
+    description: preview.description,
+    'og:title': preview.title, 'og:description': preview.description, 'og:url': preview.url,
+    'twitter:title': preview.title, 'twitter:description': preview.description,
+  }
+  // 값에 $&가 있어도 치환 문법으로 해석되지 않도록 함수로 바꾼다
+  return html
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(preview.title)} | 커밋에서 은퇴까지</title>`)
+    .replace(/(<meta (?:name|property)="([^"]+)" content=")[^"]*(")/g, (tag, open: string, key: string, close: string) =>
+      Object.hasOwn(values, key) ? `${open}${escapeHtml(values[key])}${close}` : tag)
+}
+
+/** 저장된 결과의 미리보기. 없거나 만료됐거나 조회에 실패하면 null */
+async function loadPreview(id: string, env: Env) {
+  if (!SHARE_ID.test(id)) return null
+  try {
+    const stored = await env.SHARED_RESULTS.get(id)
+    const data = stored ? JSON.parse(stored) : null
+    return data?.version === 1 && validResult(data.result) ? endingPreview(data.result) : null
+  } catch {
+    return null
+  }
+}
+
+/** 공유 링크 페이지. 크롤러는 JS를 실행하지 않으므로 결과의 제목·설명을 HTML에 미리 넣는다. */
+async function sharePage(id: string, url: URL, env: Env): Promise<Response> {
+  // 앱 HTML은 `/`에 있다. 브라우저의 조건부 헤더를 넘기면 본문 없는 304가 올 수 있어 새 요청으로 가져온다
+  const [page, preview] = await Promise.all([env.ASSETS.fetch(new Request(new URL('/', url))), loadPreview(id, env)])
+  if (!page.ok) return page
+  const html = await page.text()
+  return new Response(preview ? withPreview(html, { ...preview, url: shortResultUrl(id, url.origin) }) : html, {
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+  })
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
+    if (!url.pathname.startsWith('/api/')) {
+      const id = sharePathId(url.pathname)
+      const readable = request.method === 'GET' || request.method === 'HEAD'
+      return id !== null && readable ? sharePage(id, url, env) : env.ASSETS.fetch(request)
+    }
     try {
       if (url.pathname === '/api/results' && request.method === 'POST') {
         const origin = request.headers.get('Origin')
