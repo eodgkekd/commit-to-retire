@@ -88,7 +88,9 @@ describe('공유 링크 미리보기', () => {
     expect(meta(indexHtml, 'og:description')).toBe(meta(indexHtml, 'description'))
     expect(meta(indexHtml, 'og:url')).toMatch(/^https:\/\//)
     expect(meta(indexHtml, 'og:image')).toMatch(/^https:\/\/.+\/og-image\.png$/)
-    expect(meta(indexHtml, 'twitter:card')).toBe('summary')
+    expect(meta(indexHtml, 'og:image:width')).toBe('1200')
+    expect(meta(indexHtml, 'og:image:height')).toBe('630')
+    expect(meta(indexHtml, 'twitter:card')).toBe('summary_large_image')
   })
 
   it('결과 링크의 HTML에 그 결과의 제목·설명·주소를 넣고 이미지는 그대로 둔다', async () => {
