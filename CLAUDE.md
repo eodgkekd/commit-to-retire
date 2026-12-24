@@ -14,7 +14,7 @@
 - `npm run dev` 개발 서버
 - `npm test` 엔진 테스트 (Vitest)
 - `npm run build` 타입 체크 + 빌드
-- `npm run deploy` 빌드 후 Cloudflare에 배포 (https://commit-to-retire.commit-to-retire.workers.dev)
+- `npm run deploy` 빌드 후 Cloudflare에 수동 배포. 평소에는 main에 병합하면 CI가 검사 통과 후 자동 배포한다 (https://commit-to-retire.commit-to-retire.workers.dev)
 - `npm run balance` 봇 자동 플레이 리포트 + **필승법 검사** (고정 전략 하나라도 S 20% 초과면 실패). 약 2분. 수치를 바꾸면 반드시 돌린다
 
 ## 엔진 흐름
@@ -24,7 +24,7 @@
 ## 저장과 CI
 - 저장 데이터는 불러올 때 `src/engine/save.ts`의 `isLoadableSave`로 검사한다. `GameState`에 **필수** 필드를 추가하거나 데이터 id(회사 유형·직급 등)를 지우면 예전 세이브가 걸러지므로, 새 필드는 가능한 한 선택(`?`)으로 두고 없을 때의 기본 동작을 넣는다.
 - 저장 형식 자체를 바꾸면 `src/store/game.ts`의 `version`을 올리고 `migrate`에서 변환한다.
-- GitHub Actions(`.github/workflows/ci.yml`)가 푸시·PR마다 `npm run lint`, `npm test`, `npm run build`, `npm run balance`를 돌린다. 올리기 전에 로컬에서 같은 명령을 통과시킨다.
+- GitHub Actions(`.github/workflows/ci.yml`)가 푸시·PR마다 `npm run lint`, `npm test`, `npm run build`, `npm run balance`를 돌리고, main에서는 모두 통과하면 배포한다. 올리기 전에 로컬에서 같은 명령을 통과시킨다.
 - 실명, 실제 회사명, 참고한 게임 이름을 코드·문서·커밋 메시지에 넣지 않는다 (이 저장소는 포트폴리오로 공개돼 있다).
 
 ## 문구
