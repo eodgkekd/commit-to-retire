@@ -58,9 +58,9 @@ npm run dev
 | `npm test` | 단위 테스트, 데이터 무결성 검사 |
 | `npm run build` | 타입 검사 + 빌드 |
 | `npm run balance` | 봇이 수천 판을 자동 플레이해 밸런스 분포를 출력하고, 필승 전략이 생기면 실패 (약 2분) |
-| `npm run deploy` | 빌드 후 Cloudflare에 배포 |
+| `npm run deploy` | 빌드 후 Cloudflare에 수동 배포 (평소에는 main 병합 시 자동 배포) |
 
-푸시와 PR마다 GitHub Actions가 린트, 테스트, 빌드, 밸런스 시뮬레이션을 돌립니다 ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+푸시와 PR마다 GitHub Actions가 린트, 테스트, 빌드, 밸런스 시뮬레이션을 돌리고, main에서는 모두 통과하면 배포까지 합니다 ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 짧은 공유 링크까지 로컬에서 확인하려면 `npm run build` 후 별도 터미널에서 `npm run dev:api`를 실행합니다.
 Vite의 `/api` 요청은 로컬 Worker(8787 포트)로 전달됩니다. 로컬 KV는 `.wrangler`에 저장되며 운영 데이터와 분리됩니다.
@@ -115,9 +115,43 @@ CLAUDE.md    AI에게 주는 프로젝트 작업 규칙
 
 Cloudflare Workers에 정적 자산과 공유 API를 함께 배포합니다 (`wrangler.jsonc`).
 
+### 자동 배포
+
+main에 병합하면 GitHub Actions가 린트·테스트·빌드와 밸런스 검사를 돌리고, 모두 통과하면 `npm run deploy`를 실행합니다. PR과 포크에서는 배포하지 않습니다.
+
+- main 실행은 한 번에 하나만 돌고, 진행 중인 배포는 다음 병합으로 취소되지 않습니다. 대기 중에 더 새로운 병합이 들어오면 마지막 것만 남습니다.
+- 배포 직전에 main의 최신 커밋인지 확인하고, 아니면 배포를 건너뜁니다. 최신 커밋의 검사가 실패하면 운영은 이전 버전으로 남습니다.
+- GitHub 환경 `production`의 secret 두 개를 씁니다. 없으면 배포 작업이 실패하고 운영은 그대로입니다.
+
+| secret | 값 |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | 배포할 계정 하나로 범위를 좁힌 토큰. 권한은 Account 범위의 **Workers Scripts: Edit**(화면에 따라 Write) |
+| `CLOUDFLARE_ACCOUNT_ID` | 배포할 Cloudflare 계정 ID |
+
+이미 배포된 Worker의 KV 연결은 이어받으므로 KV 권한은 넣지 않습니다. 새 KV·R2 저장소나 커스텀 도메인을 추가하면 필요한 권한을 다시 확인하세요.
+
+### 수동 배포
+
+GitHub Actions를 쓸 수 없을 때만, 최신 main에서 실행합니다. 자동 배포와의 순서는 보장되지 않으니 진행 중인 Actions 실행이 없는지 먼저 확인하세요.
+
 ```bash
+npx wrangler login   # 처음 한 번
+npm ci
 npm run deploy
 ```
+
+### 롤백
+
+급하면 이전 버전으로 먼저 되돌립니다. Cloudflare 대시보드의 Worker → Deployments에서도 할 수 있습니다.
+
+```bash
+npx wrangler deployments list
+npx wrangler rollback <VERSION_ID>
+```
+
+그다음 문제가 된 커밋을 되돌리는 PR(revert)을 병합하세요. main을 고치지 않으면 다음 자동 배포 때 문제가 다시 올라갑니다. 예전 Actions 실행을 다시 돌리는 방법으로는 롤백되지 않습니다. 롤백해도 KV에 저장된 공유 결과는 되돌아가지 않습니다.
+
+### 공유 결과 저장소
 
 첫 배포 시 Wrangler가 `SHARED_RESULTS` KV 저장소를 자동 생성·연결합니다. 원본 저장소 관리자의 Cloudflare 계정에서 배포해야 합니다.
 CLI가 기록한 KV ID는 이후 배포에도 유지하세요. 공유 결과는 1년 동안 보관한 뒤 자동으로 지우며, 그동안 링크를 가진 사람은 조회할 수 있습니다.
