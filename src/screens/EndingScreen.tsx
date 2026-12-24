@@ -4,6 +4,7 @@ import { careerPeriodLabel, endingShareText, type EndingResult } from '../engine
 import { createShortResultUrl, readSharedLocation, shortResultUrl } from '../engine/share'
 import { formatSalary, type FameGrade, type Retirement } from '../engine'
 import { endingFor } from '../engine/endings'
+import { reportShare } from '../stats/tracker'
 import { Button, Card, Screen, StatBars } from '../ui'
 import { drawResultImage } from '../ui/resultImage'
 import { SalaryChart, StatsChart } from '../ui/CareerCharts'
@@ -36,6 +37,7 @@ export function EndingScreen({ game, onNew, shared = false }: { game: EndingResu
 
   async function prepareShare() {
     if (sharing) return
+    if (!shared) reportShare('link')
     setSharing(true)
     setShareMessage('')
     try {
@@ -50,6 +52,7 @@ export function EndingScreen({ game, onNew, shared = false }: { game: EndingResu
 
   async function saveImage() {
     if (sharing) return
+    if (!shared) reportShare('image')
     setSharing(true)
     setShareMessage('')
     try {

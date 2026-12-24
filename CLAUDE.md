@@ -15,6 +15,7 @@
 - `npm test` 엔진 테스트 (Vitest)
 - `npm run build` 타입 체크 + 빌드
 - `npm run deploy` 빌드 후 Cloudflare에 수동 배포. 평소에는 main에 병합하면 CI가 검사 통과 후 자동 배포한다 (https://commit-to-retire.commit-to-retire.workers.dev)
+- `npm run stats` 플레이 통계 조회 (조회용 토큰 필요, README 참고)
 - `npm run balance` 봇 자동 플레이 리포트 + **필승법 검사** (고정 전략 하나라도 S 20% 초과면 실패). 약 2분. 수치를 바꾸면 반드시 돌린다
 
 ## 엔진 흐름
@@ -26,6 +27,10 @@
 - 저장 형식 자체를 바꾸면 `src/store/game.ts`의 `version`을 올리고 `migrate`에서 변환한다.
 - GitHub Actions(`.github/workflows/ci.yml`)가 푸시·PR마다 `npm run lint`, `npm test`, `npm run build`, `npm run balance`를 돌리고, main에서는 모두 통과하면 배포한다. 올리기 전에 로컬에서 같은 명령을 통과시킨다.
 - 실명, 실제 회사명, 참고한 게임 이름을 코드·문서·커밋 메시지에 넣지 않는다 (이 저장소는 포트폴리오로 공개돼 있다).
+
+## 플레이 통계
+- 모으는 값은 `src/stats/event.ts`에 적힌 것이 전부다. 입력값·IP·User-Agent·쿠키나 사람을 이어서 알아볼 수 있는 값은 넣지 않는다. 항목을 바꾸면 README의 "플레이 통계"와 타이틀 화면의 안내 문구도 같이 고친다.
+- 전송은 `src/stats/tracker.ts`가 스토어를 밖에서 구독해 처리한다. 엔진과 스토어에 통계 코드를 넣지 않고, 어떤 실패도 게임에 영향을 주면 안 된다. 운영 빌드에서만 켠다 (`main.tsx`).
 
 ## 문구
 - 이벤트·반응 문구에 `{변수}`(이벤트의 `vars`, 피드의 `{name}` `{company}` 등)를 쓸 수 있다.

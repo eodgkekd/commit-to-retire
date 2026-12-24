@@ -4,7 +4,14 @@
   "compatibility_date": "2026-11-17",
   "main": "src/worker.ts",
   "kv_namespaces": [{ "binding": "SHARED_RESULTS" }],
-  "ratelimits": [{ "name": "SHARE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
+  // 익명 플레이 통계. 데이터셋은 첫 기록 때 생기지만, 계정에서 Analytics Engine을 켜 두지 않으면 배포가 실패한다 (README 참고)
+  "analytics_engine_datasets": [{ "binding": "PLAY_STATS", "dataset": "play_stats" }],
+  "ratelimits": [
+    { "name": "SHARE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "STATS_LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+  ],
+  // Workers Logs는 요청의 IP와 User-Agent를 남길 수 있어 꺼 둔다
+  "observability": { "enabled": false },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
