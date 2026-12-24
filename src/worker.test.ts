@@ -14,6 +14,8 @@ function env() {
   return {
     SHARED_RESULTS: { get: vi.fn(async (_id: string): Promise<string | null> => null), put: vi.fn(async (_id: string, _value: string, _options?: { expirationTtl: number }) => {}) },
     SHARE_LIMITER: { limit: vi.fn(async () => ({ success: true })) },
+    PLAY_STATS: { writeDataPoint: vi.fn() },
+    STATS_LIMITER: { limit: vi.fn(async (_options: { key: string }) => ({ success: true })) },
     ASSETS: { fetch: vi.fn(async () => new Response('app')) },
   }
 }
@@ -161,5 +163,88 @@ describe('공유 링크 미리보기', () => {
     delete data.result.timeline
     const html = await (await open(setup(JSON.stringify(data)))).text()
     expect(meta(html, 'og:title')).toBe('S등급, CTO로 은퇴')
+  })
+})
+
+describe('플레이 통계 API', () => {
+  const RUN = '0b9f6c1e-3a52-4c8d-9e10-7f2a6b3c4d5e'
+  const end = { run: RUN, event: 'end', year: 31, ending: 'chicken:local', grade: 'B' }
+  const send = (body: unknown, headers: Record<string, string> = {}, bindings = env()) => {
+    const request = new Request('https://example.com/api/stats', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://example.com', ...headers },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    })
+    return worker.fetch(request, bindings).then((response) => ({ status: response.status, bindings }))
+  }
+
+  it.each([
+    [{ run: RUN, event: 'start' }, ['start', '', ''], 0],
+    [{ run: RUN, event: 'year', year: 3 }, ['year', '', ''], 3],
+    [end, ['end', 'chicken:local', 'B'], 31],
+    [{ run: RUN, event: 'share', method: 'image' }, ['share', 'image', ''], 0],
+  ])('허용한 이벤트를 저장한다: %o', async (body, blobs, year) => {
+    const { status, bindings } = await send(body)
+    expect(status).toBe(204)
+    expect(bindings.PLAY_STATS.writeDataPoint.mock.calls).toEqual([[{ indexes: [RUN], blobs, doubles: [year] }]])
+  })
+
+  it.each([
+    ['모르는 이벤트', { run: RUN, event: 'login' }],
+    ['프로토타입 이름', { run: RUN, event: 'constructor' }],
+    ['이름이 섞인 요청', { ...end, name: '김커밋' }],
+    ['임의 형식의 판 ID', { run: 'user@example.com', event: 'start' }],
+    ['빠진 값', { run: RUN, event: 'year' }],
+    ['범위를 벗어난 연차', { run: RUN, event: 'year', year: 61 }],
+    ['정수가 아닌 연차', { run: RUN, event: 'year', year: 1.5 }],
+    ['없는 엔딩', { ...end, ending: '자유 입력' }],
+    ['없는 등급', { ...end, grade: 'SS' }],
+    ['없는 공유 방법', { run: RUN, event: 'share', method: 'sms' }],
+    ['배열', [end]],
+    ['깨진 JSON', '{'],
+  ])('%s은(는) 저장하지 않는다', async (_label, body) => {
+    const { status, bindings } = await send(body)
+    expect(status).toBe(400)
+    expect(bindings.PLAY_STATS.writeDataPoint).not.toHaveBeenCalled()
+  })
+
+  it('다른 출처, 출처 없음, 큰 요청, 다른 형식, 다른 메서드를 거부한다', async () => {
+    const bindings = env()
+    expect((await send(end, { Origin: 'https://other.example' }, bindings)).status).toBe(403)
+    expect((await send(end, { Origin: '' }, bindings)).status).toBe(403)
+    expect((await send(' '.repeat(513), {}, bindings)).status).toBe(413)
+    expect((await send(end, { 'Content-Type': 'text/plain' }, bindings)).status).toBe(415)
+    expect((await worker.fetch(new Request('https://example.com/api/stats'), bindings)).status).toBe(405)
+    expect(bindings.PLAY_STATS.writeDataPoint).not.toHaveBeenCalled()
+  })
+
+  it('요청 제한은 공유 API와 따로 센다', async () => {
+    const bindings = env()
+    bindings.STATS_LIMITER.limit.mockResolvedValue({ success: false })
+    expect((await send(end, {}, bindings)).status).toBe(429)
+    expect(bindings.PLAY_STATS.writeDataPoint).not.toHaveBeenCalled()
+    expect(bindings.SHARE_LIMITER.limit).not.toHaveBeenCalled()
+    expect((await worker.fetch(post(fixture()), bindings)).status).toBe(201)
+  })
+
+  it.each(['DNT', 'Sec-GPC'])('%s 헤더가 오면 저장하지 않는다', async (header) => {
+    const { status, bindings } = await send(end, { [header]: '1' })
+    expect(status).toBe(204)
+    expect(bindings.PLAY_STATS.writeDataPoint).not.toHaveBeenCalled()
+  })
+
+  it('IP·User-Agent·쿠키를 저장하거나 로그에 남기지 않는다', async () => {
+    const logs = (['log', 'info', 'warn', 'error'] as const).map((level) => vi.spyOn(console, level))
+    const { bindings } = await send(end, { 'CF-Connecting-IP': '203.0.113.7', 'User-Agent': 'secret-agent', Cookie: 'id=cookie-value' })
+    const saved = JSON.stringify(bindings.PLAY_STATS.writeDataPoint.mock.calls)
+    for (const value of ['203.0.113.7', 'secret-agent', 'cookie-value']) expect(saved).not.toContain(value)
+    for (const log of logs) { expect(log).not.toHaveBeenCalled(); log.mockRestore() }
+    expect(bindings.SHARED_RESULTS.put).not.toHaveBeenCalled()
+  })
+
+  it('통계 저장이 실패해도 예외가 새지 않는다', async () => {
+    const bindings = env()
+    bindings.PLAY_STATS.writeDataPoint.mockImplementation(() => { throw new Error('offline') })
+    expect((await send(end, {}, bindings)).status).toBe(503)
   })
 })

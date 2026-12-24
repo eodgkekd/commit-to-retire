@@ -40,10 +40,10 @@
 | 화면 | React 19, TypeScript, Tailwind CSS, Vite |
 | 상태·저장 | Zustand, 브라우저 localStorage (로그인·DB 없음, 읽을 수 없는 저장 데이터는 걸러냄) |
 | 게임 규칙 | UI와 분리한 순수 TypeScript 함수, 시드 기반 난수 |
-| 테스트 | Vitest (테스트 898개, 무작위 플레이 검사, 봇 자동 플레이 시뮬레이션), GitHub Actions |
-| 배포 | Cloudflare Workers (정적 자산 + 결과 공유 API, Workers KV) |
+| 테스트 | Vitest (테스트 934개, 무작위 플레이 검사, 봇 자동 플레이 시뮬레이션), GitHub Actions |
+| 배포 | Cloudflare Workers (정적 자산 + 결과 공유·플레이 통계 API, Workers KV, Workers Analytics Engine) |
 
-게임 자체는 서버 없이 브라우저에서만 동작합니다. 서버 코드는 결과 공유 링크를 저장·조회하고 링크 미리보기 태그를 넣는 작은 Worker([src/worker.ts](src/worker.ts)) 하나뿐입니다.
+게임 자체는 서버 없이 브라우저에서만 동작합니다. 서버 코드는 결과 공유 링크를 저장·조회하고, 링크 미리보기 태그를 넣고, 익명 플레이 통계를 받는 작은 Worker([src/worker.ts](src/worker.ts)) 하나뿐입니다.
 
 ## 로컬 실행
 
@@ -58,6 +58,7 @@ npm run dev
 | `npm test` | 단위 테스트, 데이터 무결성 검사 |
 | `npm run build` | 타입 검사 + 빌드 |
 | `npm run balance` | 봇이 수천 판을 자동 플레이해 밸런스 분포를 출력하고, 필승 전략이 생기면 실패 (약 2분) |
+| `npm run stats` | 플레이 통계 조회 ([플레이 통계](#플레이-통계)) |
 | `npm run deploy` | 빌드 후 Cloudflare에 수동 배포 (평소에는 main 병합 시 자동 배포) |
 
 푸시와 PR마다 GitHub Actions가 린트, 테스트, 빌드, 밸런스 시뮬레이션을 돌리고, main에서는 모두 통과하면 배포까지 합니다 ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
@@ -74,7 +75,9 @@ src/
   store/     Zustand 상태 + localStorage 저장
   screens/   화면 (게임 단계별 한 화면)
   ui/        공통 UI 조각, 결과 카드 이미지
-  worker.ts  결과 공유 API (Cloudflare Worker)
+  stats/     익명 플레이 통계: 이벤트 형식, 브라우저 전송, 조회 요약
+  worker.ts  결과 공유·플레이 통계 API (Cloudflare Worker)
+scripts/     통계 조회 명령
 docs/        기획서, 스크린샷
 CLAUDE.md    AI에게 주는 프로젝트 작업 규칙
 ```
@@ -111,6 +114,56 @@ CLAUDE.md    AI에게 주는 프로젝트 작업 규칙
 
 - [@AiliartsuaL2](https://github.com/AiliartsuaL2) (Juho Lee) — 외부 기여(PR 3건, 커밋 4개)로 능력치 집중 훈련, 은퇴 결과 공유와 커리어 요약, 이직 연봉 협상, 짧은 결과 공유 링크(Workers KV)를 추가했습니다. ([#1](https://github.com/eodgkekd/commit-to-retire/pull/1), [#2](https://github.com/eodgkekd/commit-to-retire/pull/2), [#3](https://github.com/eodgkekd/commit-to-retire/pull/3))
 
+## 플레이 통계
+
+다음에 무엇을 고칠지 정하려고 익명 통계를 모읍니다. 저장소는 Workers Analytics Engine의 `play_stats` 데이터셋이고, 3개월이 지나면 자동으로 지워집니다.
+
+### 모으는 값
+
+아래가 전부입니다. 서버는 이 형식에서 벗어난 요청을 버립니다 ([src/stats/event.ts](src/stats/event.ts)).
+
+| 이벤트 | 언제 | 값 |
+|---|---|---|
+| `start` | 새 커리어를 시작할 때 | 판 ID |
+| `year` | 한 해를 마칠 때 | 판 ID, 마친 연차 |
+| `end` | 은퇴가 정해질 때 | 판 ID, 마친 연차, 엔딩, 등급 |
+| `share` | 내 결과에서 공유 버튼을 누를 때 (한 판에 방법마다 한 번) | 판 ID, 방법(`link`·`image`) |
+
+받은 시각은 Analytics Engine이 붙입니다. 이름 같은 입력값, IP, User-Agent, 쿠키는 저장하지 않습니다. IP는 요청 수 제한에만 쓰고, 요청 정보가 남을 수 있는 Workers Logs는 꺼 둡니다.
+
+- **판 ID**는 판마다 새로 만드는 임의 값입니다. 이어하기를 해도 같은 판으로 묶어야 완주율과 멈춘 연차를 셀 수 있고, 같은 이벤트가 두 번 와도 한 번으로 셀 수 있어서 씁니다. 다른 판이나 사람과는 이어지지 않습니다.
+- 브라우저에서 Do Not Track이나 Global Privacy Control을 켜면 보내지 않습니다.
+- 개발 서버, 테스트, 봇 시뮬레이션에서는 보내지 않습니다. `npm run dev:api`로 연 빌드는 로컬 Worker로만 보내고 운영 데이터에 쌓이지 않습니다.
+
+### 조회
+
+Cloudflare 대시보드에서 권한이 **Account Analytics: Read** 하나뿐인 API 토큰을 만듭니다. 배포 토큰과 따로 두고 저장소나 GitHub secret에는 넣지 않습니다.
+
+```powershell
+$env:CLOUDFLARE_ACCOUNT_ID = "<계정 ID>"
+$env:CF_STATS_TOKEN = "<조회용 토큰>"
+npm run stats          # 최근 30일
+npm run stats -- 7     # 최근 7일 (최대 90)
+```
+
+시작한 판 수, 완주율, 몇 년 차에서 멈췄는지, 엔딩·등급 분포, 공유 버튼을 누른 비율이 나옵니다. 다른 조건으로 보려면 [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/)에 직접 쿼리를 보냅니다. 열은 `index1` 판 ID, `blob1` 이벤트, `blob2` 엔딩 또는 공유 방법, `blob3` 등급, `double1` 연차입니다.
+
+```sql
+-- 날짜별로 시작한 판과 끝난 판
+SELECT toStartOfInterval(timestamp, INTERVAL '1' DAY) AS day, blob1 AS event, count(DISTINCT index1) AS runs
+FROM play_stats
+WHERE blob1 IN ('start', 'end') AND timestamp > NOW() - INTERVAL '30' DAY
+GROUP BY day, event
+```
+
+### 숫자를 읽을 때 주의할 점
+
+- **멈춘 연차**는 마지막으로 마친 해의 다음 해입니다. 그만둔 순간을 알리는 신호는 없어서, 지금 하는 중이거나 나중에 이어할 판도 멈춘 것으로 셉니다.
+- 전송은 한 번만 시도합니다. 오프라인, 광고 차단, 요청 제한으로 빠진 이벤트는 다시 보내지 않으므로 완주율이 실제보다 낮게 나올 수 있습니다.
+- 조회 기간보다 먼저 시작한 판은 끝난 기록만 잡힙니다. 기간을 짧게 잡을수록 비율이 틀어집니다.
+- 통계가 생기기 전에 시작한 판과 추적 거부를 켠 사람의 판은 빠집니다.
+- 로그인이 없어 누구나 형식에 맞는 가짜 값을 보낼 수 있습니다. 출처 확인과 IP별 분당 60회 제한은 실수와 단순한 남용만 막습니다. 갑자기 튀는 숫자는 믿지 마세요.
+
 ## 배포
 
 Cloudflare Workers에 정적 자산과 공유 API를 함께 배포합니다 (`wrangler.jsonc`).
@@ -129,6 +182,8 @@ main에 병합하면 GitHub Actions가 린트·테스트·빌드와 밸런스 �
 | `CLOUDFLARE_ACCOUNT_ID` | 배포할 Cloudflare 계정 ID |
 
 이미 배포된 Worker의 KV 연결은 이어받으므로 KV 권한은 넣지 않습니다. 새 KV·R2 저장소나 커스텀 도메인을 추가하면 필요한 권한을 다시 확인하세요.
+
+배포할 계정에는 **Workers Analytics Engine이 켜져 있어야 합니다.** 꺼져 있으면 배포가 `code: 10089` 오류로 실패하고 운영은 이전 버전으로 남습니다. 켜는 데 배포 토큰 권한은 필요 없고, 대시보드의 Workers & Pages에 있는 Analytics Engine에서 한 번만 하면 됩니다.
 
 ### 수동 배포
 

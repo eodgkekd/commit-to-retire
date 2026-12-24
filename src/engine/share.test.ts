@@ -66,6 +66,8 @@ describe('짧은 링크 저장 및 다른 클라이언트 조회', () => {
     const env = {
       SHARED_RESULTS: { get: async (key: string) => entries.get(key) ?? null, put: async (key: string, value: string) => { entries.set(key, value) } },
       SHARE_LIMITER: { limit: async () => ({ success: true }) },
+      PLAY_STATS: { writeDataPoint: () => {} },
+      STATS_LIMITER: { limit: async () => ({ success: true }) },
       ASSETS: { fetch: async () => new Response('app') },
     }
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => worker.fetch(new Request(new URL(url, 'https://example.com'), init), env))

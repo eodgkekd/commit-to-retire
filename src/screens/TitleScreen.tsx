@@ -87,6 +87,10 @@ export function TitleScreen({ onNew, onContinue }: { onNew: () => void; onContin
         </span>
       </button>
 
+      <p className="text-xs leading-relaxed text-gray-400">
+        게임을 고치는 데 쓰려고 시작·진행 연차·엔딩과 등급·공유 여부를 익명으로 모아요. 이름은 모으지 않아요. 브라우저에서 추적 거부를 켜면 아무것도 보내지 않아요.
+      </p>
+
       {gallery && <GallerySheet onClose={() => setGallery(false)} />}
 
       {confirming && resumable && (

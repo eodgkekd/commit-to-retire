@@ -1,9 +1,13 @@
 import { endingPreview } from './engine/career'
 import { SHARE_ID, sharePathId, shortResultUrl, validResult } from './engine/share'
+import { parseStatEvent, STAT_MAX_BYTES, toDataPoint } from './stats/event'
 
 interface Env {
   SHARED_RESULTS: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl: number }): Promise<void> }
   SHARE_LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> }
+  /** 익명 플레이 통계 (Workers Analytics Engine) */
+  PLAY_STATS: { writeDataPoint(point: { indexes: string[]; blobs: string[]; doubles: number[] }): void }
+  STATS_LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> }
   ASSETS: { fetch(request: Request): Promise<Response> }
 }
 
@@ -52,6 +56,58 @@ async function sharePage(id: string, url: URL, env: Env): Promise<Response> {
   })
 }
 
+/** 헤더를 신뢰하지 않고 실제 바이트 수를 제한하며 본문을 읽는다 */
+async function readBody(request: Request, maxBytes: number): Promise<Uint8Array | 'empty' | 'too_large'> {
+  const reader = request.body?.getReader()
+  if (!reader) return 'empty'
+  const chunks: Uint8Array[] = []
+  let size = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > maxBytes) {
+      await reader.cancel()
+      return 'too_large'
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+  return bytes
+}
+
+const parseJson = (bytes: Uint8Array): unknown => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+
+/**
+ * 익명 플레이 통계 한 건을 받는다. 검증을 통과한 값만 저장하고 IP·User-Agent·쿠키는 저장하지 않는다.
+ * 게임은 응답을 보지 않으므로 본문 없이 상태 코드만 돌려준다.
+ */
+async function collectStat(request: Request, url: URL, env: Env): Promise<Response> {
+  const reply = (status: number) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } })
+  if (request.method !== 'POST') return reply(405)
+  if (request.headers.get('Origin') !== url.origin) return reply(403)
+  if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415)
+  // 브라우저가 보내지 않는 게 원칙이지만, 추적 거부 헤더가 오면 서버도 저장하지 않는다
+  if (request.headers.get('DNT') === '1' || request.headers.get('Sec-GPC') === '1') return reply(204)
+  try {
+    // IP는 요청 수를 셀 때만 쓰고 통계에는 넣지 않는다
+    if (!(await env.STATS_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) return reply(429)
+    const bytes = await readBody(request, STAT_MAX_BYTES)
+    if (bytes === 'too_large') return reply(413)
+    if (bytes === 'empty') return reply(400)
+    let data: unknown
+    try { data = parseJson(bytes) } catch { return reply(400) }
+    const event = parseStatEvent(data)
+    if (!event) return reply(400)
+    env.PLAY_STATS.writeDataPoint(toDataPoint(event))
+    return reply(204)
+  } catch {
+    return reply(503)
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
@@ -60,6 +116,7 @@ export default {
       const readable = request.method === 'GET' || request.method === 'HEAD'
       return id !== null && readable ? sharePage(id, url, env) : env.ASSETS.fetch(request)
     }
+    if (url.pathname === '/api/stats') return collectStat(request, url, env)
     try {
       if (url.pathname === '/api/results' && request.method === 'POST') {
         const origin = request.headers.get('Origin')
@@ -68,26 +125,11 @@ export default {
         if (!(await env.SHARE_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) {
           return json({ error: '잠시 후 다시 시도해 주세요.' }, 429)
         }
-        // 헤더를 신뢰하지 않고 실제 요청 바이트 수를 제한한다.
-        const reader = request.body?.getReader()
-        if (!reader) return json({ error: '결과가 없어요.' }, 400)
-        const chunks: Uint8Array[] = []
-        let size = 0
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          size += value.byteLength
-          if (size > MAX_BYTES) {
-            await reader.cancel()
-            return json({ error: '결과가 너무 커요.' }, 413)
-          }
-          chunks.push(value)
-        }
-        const bytes = new Uint8Array(size)
-        let offset = 0
-        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+        const bytes = await readBody(request, MAX_BYTES)
+        if (bytes === 'empty') return json({ error: '결과가 없어요.' }, 400)
+        if (bytes === 'too_large') return json({ error: '결과가 너무 커요.' }, 413)
         let data: unknown
-        try { data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) } catch { return json({ error: '잘못된 결과예요.' }, 400) }
+        try { data = parseJson(bytes) } catch { return json({ error: '잘못된 결과예요.' }, 400) }
         if (!data || typeof data !== 'object' || !('version' in data) || data.version !== 1 || !('result' in data) || !validResult(data.result)) {
           return json({ error: '잘못된 결과예요.' }, 400)
         }
